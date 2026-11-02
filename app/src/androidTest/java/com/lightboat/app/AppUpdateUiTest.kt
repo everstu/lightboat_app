@@ -4,7 +4,12 @@ import android.app.Instrumentation
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.SystemClock
+import android.text.Spanned
+import android.text.style.MetricAffectingSpan
+import android.text.style.LeadingMarginSpan
+import android.text.style.ClickableSpan
 import android.view.View
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -39,7 +44,7 @@ class AppUpdateUiTest {
         server.start()
         originalConfig = configFile.takeIf(File::exists)?.readBytes()
         ConfigStore(context, AppConfig.DEFAULT_USER_AGENT).save(AppConfig.EMPTY)
-        scenario = ActivityScenario.launch(MainActivity::class.java)
+        scenario = launchConfiguredActivity()
     }
 
     @After fun tearDown() {
@@ -73,6 +78,127 @@ class AppUpdateUiTest {
         waitForAction(R.string.update_download)
         assertNotNull(server.takeRequest(3, TimeUnit.SECONDS))
         assertEquals("/download", server.takeRequest(3, TimeUnit.SECONDS)!!.path)
+    }
+
+    @Test fun releaseNotesRenderMarkdownInsteadOfShowingSourceMarkers() {
+        val notes = """
+            ## 新增
+
+            - **应用内更新**：检查最新版本。
+            - *脚本库*：共享脚本。
+
+            1. 下载更新
+            2. 安装更新
+
+            > 升级保留数据
+
+            使用 `app.apk`，代码中的 `**原样保留**` 不应被当作加粗。
+
+            ```text
+            ## 代码不是标题
+            ```
+
+            [更新详情](https://github.com/everstu/lightboat_app/releases)
+        """.trimIndent()
+        server.enqueue(MockResponse().setBody(release().put("body", notes).toString()))
+        show()
+        waitForAction(R.string.update_download)
+        scenario.onActivity {
+            val text = dialog!!.findViewById<TextView>(R.id.updateNotes)!!.text
+            assertFalse("Markdown headings must not display source markers", text.contains("## 新增"))
+            assertFalse("Markdown emphasis must not display source markers", text.contains("**应用内更新**"))
+            assertTrue(text.contains("应用内更新"))
+            assertTrue(text.contains("**原样保留**"))
+            assertTrue(text.contains("## 代码不是标题"))
+            assertFalse(text.contains("```"))
+            assertTrue("Markdown must produce native styled text", text is Spanned)
+            val spans = text as Spanned
+            for (label in listOf("新增", "应用内更新", "脚本库", "app.apk")) {
+                val start = text.toString().indexOf(label)
+                assertTrue("$label must have formatting", spans.getSpans(start, start + label.length,
+                    MetricAffectingSpan::class.java).isNotEmpty())
+            }
+            assertTrue("Lists and quotes need indentation", spans.getSpans(0, text.length,
+                LeadingMarginSpan::class.java).isNotEmpty())
+            assertTrue(dialog!!.findViewById<TextView>(R.id.updateNotes)!!.isTextSelectable)
+        }
+        instrumentation.waitForIdleSync()
+        SystemClock.sleep(150) // Let the compositor present the newly styled text before capturing it.
+        val screenshot = instrumentation.uiAutomation.takeScreenshot()
+        File(context.cacheDir, "update-markdown.png").outputStream().use { screenshot.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        screenshot.recycle()
+    }
+
+    @Test fun markdownLinksOnlyLaunchWebUrlsAfterAnExplicitTap() {
+        val notes = "[详情](https://github.com/everstu/lightboat_app/releases)\n\n" +
+            "[脚本](javascript:alert(1)) [本地](file:///sdcard/test) [应用](intent:settings)"
+        server.enqueue(MockResponse().setBody(release().put("body", notes).toString()))
+        val launched = mutableListOf<Intent>()
+        val monitor = object : Instrumentation.ActivityMonitor() {
+            override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
+                launched.add(intent)
+                return Instrumentation.ActivityResult(0, null)
+            }
+        }
+        show()
+        waitForAction(R.string.update_download)
+        instrumentation.addMonitor(monitor)
+        try {
+            scenario.onActivity {
+                assertTrue("Rendering must not launch anything", launched.isEmpty())
+                val view = dialog!!.findViewById<TextView>(R.id.updateNotes)!!
+                val text = view.text as Spanned
+                for (label in listOf("详情", "脚本", "本地", "应用")) {
+                    val start = text.toString().indexOf(label)
+                    text.getSpans(start, start + label.length, ClickableSpan::class.java).single().onClick(view)
+                }
+                assertEquals(1, launched.size)
+                assertEquals(Intent.ACTION_VIEW, launched.single().action)
+                assertTrue(launched.single().hasCategory(Intent.CATEGORY_BROWSABLE))
+                assertEquals("https://github.com/everstu/lightboat_app/releases", launched.single().data.toString())
+            }
+        } finally { instrumentation.removeMonitor(monitor) }
+    }
+
+    @Test fun longMarkdownRemainsScrollableAndActionsStayVisible() {
+        val notes = (1..20).joinToString("\n\n") { "## 更新 $it\n\n- **优化体验**：共享脚本、配置与备份。" } +
+            "\n\n末尾说明\n\n![图片不自动下载](${server.url("/remote-image")})"
+        server.enqueue(MockResponse().setBody(release().put("body", notes).toString()))
+        show()
+        waitForAction(R.string.update_download)
+        instrumentation.waitForIdleSync()
+        scenario.onActivity {
+            val scroll = dialog!!.findViewById<ScrollView>(R.id.updateScroll)!!
+            assertTrue("Long notes need a scrollable viewport", scroll.getChildAt(0).height > scroll.height)
+            scroll.isSmoothScrollingEnabled = false
+            scroll.fullScroll(View.FOCUS_DOWN)
+        }
+        instrumentation.waitForIdleSync()
+        scenario.onActivity {
+            val scroll = dialog!!.findViewById<ScrollView>(R.id.updateScroll)!!
+            assertTrue(scroll.scrollY > 0)
+            val notesView = dialog!!.findViewById<TextView>(R.id.updateNotes)!!
+            assertTrue(notesView.text.contains("末尾说明"))
+            for (id in listOf(R.id.updateClose, R.id.updateAction)) {
+                val view = dialog!!.findViewById<View>(id)!!
+                val visible = android.graphics.Rect()
+                assertTrue(view.getGlobalVisibleRect(visible))
+                assertEquals("Actions must stay completely visible", view.height, visible.height())
+            }
+        }
+        assertEquals("Markdown images must not make network requests", 1, server.requestCount)
+        val screenshot = instrumentation.uiAutomation.takeScreenshot()
+        File(context.cacheDir, "update-markdown-scroll.png").outputStream().use { screenshot.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        screenshot.recycle()
+    }
+
+    @Test fun emptyMarkdownShowsTheExistingFallback() {
+        server.enqueue(MockResponse().setBody(release().put("body", "\n \t").toString()))
+        show()
+        waitForAction(R.string.update_download)
+        scenario.onActivity {
+            assertEquals(context.getString(R.string.update_no_notes), dialog!!.findViewById<TextView>(R.id.updateNotes)!!.text.toString())
+        }
     }
 
     @Test fun closingDuringDownloadCancelsTheCallAndRemovesPartialApk() {
