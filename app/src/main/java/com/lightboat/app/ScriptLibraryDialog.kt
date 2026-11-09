@@ -170,9 +170,9 @@ internal class ScriptLibraryDialog(
             row.root.setOnClickListener { row.chooseLibraryScript.performClick() }
             row.libraryMore.setOnClickListener {
                 PopupMenu(context, row.libraryMore).apply {
-                    if (saveBatch != null) menu.add(R.string.script_batch_associate).setOnMenuItemClickListener { associate(script); true }
                     menu.add(R.string.edit).setOnMenuItemClickListener { edit(script); true }
                     menu.add(R.string.script_delete).setOnMenuItemClickListener { remove(script); true }
+                    if (saveBatch != null) menu.add(R.string.script_batch_associate).setOnMenuItemClickListener { associate(script); true }
                 }.show()
             }
         }
