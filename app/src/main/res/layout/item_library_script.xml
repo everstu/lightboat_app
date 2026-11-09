@@ -9,7 +9,9 @@
             android:paddingStart="4dp" android:paddingEnd="8dp" android:buttonTint="@color/accent"
             android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end"
             android:textSize="@dimen/ui_body_text" android:textColor="@color/ink" />
-        <LinearLayout android:id="@+id/libraryScriptUsage" android:layout_width="wrap_content"
+        <FrameLayout android:id="@+id/libraryScriptUsageTarget" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:minHeight="48dp" android:clickable="true" android:focusable="true" android:foreground="?attr/selectableItemBackground">
+        <LinearLayout android:id="@+id/libraryScriptUsage" android:layout_width="wrap_content" android:layout_gravity="center_vertical"
             android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical"
             android:minHeight="24dp" android:paddingHorizontal="8dp" android:paddingVertical="3dp"
             android:background="@drawable/bg_script_usage_positive">
@@ -17,8 +19,9 @@
                 android:importantForAccessibility="no" android:src="@drawable/ic_script_usage_linked" />
             <TextView android:id="@+id/libraryScriptUsageText" android:layout_width="wrap_content"
                 android:layout_height="wrap_content" android:layout_marginStart="4dp" android:maxLines="1"
-                android:textSize="12sp" android:textColor="@color/accent" android:includeFontPadding="false" />
+                android:textSize="12sp" android:textColor="@color/accent" android:includeFontPadding="false" android:importantForAccessibility="no" />
         </LinearLayout>
+        </FrameLayout>
         <ImageButton android:id="@+id/libraryMore" android:layout_width="48dp" android:layout_height="48dp"
             android:padding="14dp" android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_more" android:contentDescription="@string/script_actions" />

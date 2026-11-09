@@ -26,6 +26,8 @@ internal class ScriptLibraryDialog(
     private val activity: AppCompatActivity,
     private val config: AppConfig,
     references: List<ProfileScript>?,
+    private val quickProfileName: String? = null,
+    private val saveBatch: ((List<SharedScript>, String, Set<String>) -> Boolean)? = null,
     private val save: (List<SharedScript>, List<ProfileScript>) -> Boolean,
 ) : AppCompatDialog(activity, R.style.Theme_Lightboat_ActionDialog), ResponsiveDialog {
     private val binding = DialogScriptLibraryBinding.inflate(activity.layoutInflater)
@@ -42,8 +44,8 @@ internal class ScriptLibraryDialog(
         supportRequestWindowFeature(Window.FEATURE_NO_TITLE)
         setContentView(binding.root)
         ViewCompat.setAccessibilityHeading(binding.libraryTitle, true)
-        binding.libraryTitle.setText(if (selecting) R.string.script_select else R.string.script_library)
-        binding.saveLibrary.setText(if (selecting) R.string.script_confirm_selection else R.string.save_profile)
+        binding.libraryTitle.setText(if (quickProfileName != null) R.string.script_quick_associate else if (selecting) R.string.script_select else R.string.script_library)
+        binding.saveLibrary.setText(if (selecting && quickProfileName == null) R.string.script_confirm_selection else R.string.save_profile)
         binding.libraryList.layoutManager = LinearLayoutManager(context)
         // Let help and creation actions scroll with the entries on short, large-font screens.
         // Only the title and final save/cancel actions reserve fixed vertical space.
@@ -71,6 +73,13 @@ internal class ScriptLibraryDialog(
                 refresh()
             }.create()
         showEditor(dialog)
+    }
+
+    private fun associate(script: SharedScript) {
+        val commit = saveBatch ?: return
+        showEditor(ScriptAssociationDialog(activity, config.replaceScriptLibrary(library), script) { profileIds ->
+            if (commit(library, script.id, profileIds)) { dismiss(); true } else false
+        })
     }
 
     private fun showEditor(dialog: AppCompatDialog) {
@@ -107,9 +116,9 @@ internal class ScriptLibraryDialog(
         override fun getItemCount() = 1
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
             val header = ItemLibraryHeaderBinding.inflate(LayoutInflater.from(parent.context), parent, false)
-            header.libraryHelp.text = context.getString(
-                if (selecting) R.string.script_select_help else R.string.script_library_help,
-                context.getString(R.string.script_usage_help))
+            header.libraryHelp.text = if (quickProfileName != null) context.getString(R.string.script_quick_associate_help, quickProfileName)
+                else context.getString(if (selecting) R.string.script_select_help else R.string.script_library_help,
+                    context.getString(R.string.script_usage_help))
             header.newLibraryScript.setOnClickListener { edit(null) }
             header.batchAddLibraryScripts.setOnClickListener {
                 showEditor(ScriptBatchDialog(activity) { text ->
@@ -161,6 +170,7 @@ internal class ScriptLibraryDialog(
             row.root.setOnClickListener { row.chooseLibraryScript.performClick() }
             row.libraryMore.setOnClickListener {
                 PopupMenu(context, row.libraryMore).apply {
+                    if (saveBatch != null) menu.add(R.string.script_batch_associate).setOnMenuItemClickListener { associate(script); true }
                     menu.add(R.string.edit).setOnMenuItemClickListener { edit(script); true }
                     menu.add(R.string.script_delete).setOnMenuItemClickListener { remove(script); true }
                 }.show()
@@ -181,5 +191,11 @@ internal class ScriptLibraryDialog(
         ImageViewCompat.setImageTintList(row.libraryScriptUsageIcon, ColorStateList.valueOf(color))
         row.libraryScriptUsage.setBackgroundResource(
             if (used) R.drawable.bg_script_usage_positive else R.drawable.bg_script_usage_zero)
+        row.libraryScriptUsageTarget.contentDescription = context.getString(R.string.script_view_references_description, script.name, count)
+        row.libraryScriptUsageTarget.tooltipText = context.getString(R.string.script_references_title)
+        row.libraryScriptUsageTarget.setOnClickListener {
+            showEditor(ScriptReferencesDialog(activity, config, script,
+                manage = if (saveBatch != null) ({ associate(script) }) else null))
+        }
     }
 }

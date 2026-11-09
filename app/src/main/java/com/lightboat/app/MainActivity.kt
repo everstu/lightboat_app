@@ -670,7 +670,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupProfileList() {
         profileAdapter = ProfileAdapter(::openProfile, ::showEditor, ::confirmDeleteProfile, ::toggleProfileFavorite,
-            ::moveProfileToTop, ::showProfileNote, ::setDefaultProfile)
+            ::moveProfileToTop, ::showProfileNote, ::setDefaultProfile, ::showProfileScripts)
         binding.profilesList.layoutManager = LinearLayoutManager(this)
         binding.profilesList.setHasFixedSize(true)
         binding.profilesList.adapter = profileAdapter
@@ -967,9 +967,34 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
+    private fun showProfileScripts(profile: Profile) {
+        commitProfileOrder()
+        val current = config.profiles.firstOrNull { it.id == profile.id } ?: return
+        showNativeDialog(ScriptLibraryDialog(this, config, current.scripts, quickProfileName = current.name) { library, references ->
+            val latest = config.profiles.firstOrNull { it.id == profile.id } ?: return@ScriptLibraryDialog false
+            val next = try { config.replaceScriptLibrary(library).upsert(latest.copy(scripts = references)) }
+            catch (error: IllegalArgumentException) {
+                toast(getString(R.string.operation_error, error.message.orEmpty()))
+                return@ScriptLibraryDialog false
+            }
+            if (persist(next)) {
+                renderProfiles()
+                toast(getString(R.string.profile_scripts_saved))
+                true
+            } else false
+        })
+    }
+
     private fun showScriptLibrary() {
         commitProfileOrder()
-        showNativeDialog(ScriptLibraryDialog(this, config, null) { library, _ ->
+        showNativeDialog(ScriptLibraryDialog(this, config, null, saveBatch = { library, scriptId, profileIds ->
+            val next = try { config.replaceScriptLibrary(library).associateScript(scriptId, profileIds) }
+            catch (error: IllegalArgumentException) {
+                toast(getString(R.string.operation_error, error.message.orEmpty()))
+                return@ScriptLibraryDialog false
+            }
+            if (persist(next)) { renderProfiles(); toast(getString(R.string.profile_scripts_saved)); true } else false
+        }) { library, _ ->
             if (persist(config.replaceScriptLibrary(library))) { renderProfiles(); true } else false
         })
     }
