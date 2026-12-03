@@ -33,7 +33,8 @@ class ProfileAdapter(
     private val favorite: (Profile) -> Unit,
     private val moveToTop: (Profile) -> Unit,
     private val showNote: (Profile) -> Unit,
-    private val setDefault: (Profile) -> Unit
+    private val setDefault: (Profile) -> Unit,
+    private val chooseScripts: (Profile) -> Unit
 ) : RecyclerView.Adapter<ProfileAdapter.Holder>() {
     class Holder(val binding: ItemProfileBinding) : RecyclerView.ViewHolder(binding.root)
     private val profiles = mutableListOf<Profile>()
@@ -100,6 +101,9 @@ class ProfileAdapter(
             else -> R.string.profile_scripts_enabled
         })
         row.profileScriptStatus.setTextColor(context.getColor(if (enabledScripts > 0) R.color.accent else R.color.muted))
+        row.profileScriptBadge.contentDescription = context.getString(R.string.profile_associate_scripts_description, profile.name, enabledScripts, profile.scripts.size)
+        row.profileScriptBadge.tooltipText = context.getString(R.string.script_quick_associate)
+        row.profileScriptBadge.setOnClickListener { chooseScripts(profile) }
         row.profileBadge.text = context.getString(when (profile.platform) {
                 BrowserPlatform.APPLE -> R.string.platform_apple
                 BrowserPlatform.ANDROID -> R.string.platform_android

@@ -11,8 +11,8 @@ android {
         applicationId = "com.lightboat.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 36
-        versionName = "1.0.4"
+        versionCode = 37
+        versionName = "1.0.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -46,6 +46,7 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.nanohttpd:nanohttpd:2.3.1")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+    implementation("io.noties.markwon:core:4.6.2")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")

@@ -38,6 +38,7 @@ jobs:
           node --test tests/media-diagnostics.test.cjs
           node --test tests/media-request-routing.test.cjs
           node --test tests/userscript-runtime.test.cjs
+          node --test tests/website-data.test.cjs
       - name: Build, test and lint
         run: |
           chmod +x gradlew

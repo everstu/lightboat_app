@@ -31,7 +31,8 @@ internal data class BackupPreferences(val categoryId: String?, val favoritesOnly
 }
 
 internal data class BackupInfo(val id: String, val createdAt: Long, val device: String, val appVersion: String,
-    val profiles: Int, val scripts: Int, val stores: Int, val bytes: Long, val options: BackupOptions = BackupOptions.ALL)
+    val profiles: Int, val scripts: Int, val stores: Int, val bytes: Long, val options: BackupOptions = BackupOptions(),
+    val websites: Int = 0, val cookies: Int = 0)
 
 internal data class OpenedBackup(val directory: File, val config: AppConfig, val preferences: BackupPreferences, val info: BackupInfo)
 
@@ -47,26 +48,31 @@ internal object BackupArchive {
     private data class Entry(val path: String, val size: Long, val sha256: String)
 
     fun write(payload: File, destination: File, device: String, appVersion: String,
-        options: BackupOptions = BackupOptions.ALL,
+        options: BackupOptions = BackupOptions(),
         validateStore: (File) -> Unit): BackupInfo {
         val config = ConfigCodec.decode(readText(File(payload, "config.json"), MAX_SMALL_BYTES))
         if (options.preferences) BackupPreferences.parse(readText(File(payload, "preferences.json"), MAX_SMALL_BYTES))
         val stores = if (options.scriptData) File(payload, "userscript-values").listFiles().orEmpty().sortedBy { it.name } else emptyList()
         require(stores.size <= MAX_STORES) { "脚本存储文件过多" }
         stores.forEach { require(storePath.matches("userscript-values/${it.name}")) { "脚本存储文件名无效" }; validateStore(it) }
-        val files = listOf(File(payload, "config.json")) + (if (options.preferences) listOf(File(payload, "preferences.json")) else emptyList()) + stores
+        val website = if (options.websiteData || options.cookies) {
+            File(payload, "website-data").also { WebsiteDataFormat.validate(it, options) }.listFiles().orEmpty().sortedBy { it.name }
+        } else emptyList()
+        val files = listOf(File(payload, "config.json")) + (if (options.preferences) listOf(File(payload, "preferences.json")) else emptyList()) + stores + website
         var total = 0L
         val entries = files.map { file ->
             val path = file.relativeTo(payload).invariantSeparatorsPath
-            val limit = if (storePath.matches(path)) MAX_STORE_BYTES else MAX_SMALL_BYTES
+            val limit = limit(path)
             val (size, hash) = digest(file, limit)
             total += size
             require(total <= MAX_TOTAL_BYTES) { "备份数据超过 1 GiB，请先清理无用脚本数据" }
             Entry(path, size, hash)
         }
+        val websiteIndex = if (website.isNotEmpty()) WebsiteDataFormat.index(File(payload, "website-data")) else null
         val info = BackupInfo(UUID.randomUUID().toString(), System.currentTimeMillis(), device.take(160), appVersion.take(80),
-            config.profiles.size, config.scriptLibrary.size, stores.size, total, options)
-        val manifest = JSONObject().put("format", "lightboat-backup").put("version", 2).put("components", options.components())
+            config.profiles.size, config.scriptLibrary.size, stores.size, total, options,
+            websiteIndex?.getJSONArray("origins")?.length() ?: 0, websiteIndex?.getJSONArray("cookies")?.length() ?: 0)
+        val manifest = JSONObject().put("format", "lightboat-backup").put("version", if (website.isNotEmpty()) 3 else 2).put("components", options.components())
             .put("id", info.id).put("createdAt", info.createdAt).put("device", info.device).put("appVersion", info.appVersion)
             .put("files", JSONArray().apply { entries.forEach {
                 put(JSONObject().put("path", it.path).put("size", it.size).put("sha256", it.sha256))
@@ -103,11 +109,11 @@ internal object BackupArchive {
                 while (entries.hasMoreElements()) {
                     val entry = entries.nextElement()
                     val name = entry.name
-                    require(names.add(name) && names.size <= MAX_STORES + 3) { "备份包含重复文件或文件数量过多" }
-                    require(!entry.isDirectory && (name in setOf("config.json", "preferences.json", "manifest.json") || storePath.matches(name))) {
+                    require(names.add(name) && names.size <= MAX_STORES + WebsiteDataFormat.MAX_ORIGINS + 4) { "备份包含重复文件或文件数量过多" }
+                    require(!entry.isDirectory && (name in setOf("config.json", "preferences.json", "manifest.json", "website-data/index.json") || storePath.matches(name) || WebsiteDataFormat.path.matches(name))) {
                         "备份包含不支持的文件路径"
                     }
-                    val limit = when (name) { "manifest.json" -> MAX_MANIFEST_BYTES; "config.json", "preferences.json" -> MAX_SMALL_BYTES; else -> MAX_STORE_BYTES }
+                    val limit = limit(name)
                     require(entry.size in 0..limit) { "备份中的单个文件超过上限" }
                     val file = File(destination, name)
                     file.parentFile?.mkdirs()
@@ -133,8 +139,9 @@ internal object BackupArchive {
                 }
             }
             val index = manifest ?: error("缺少备份清单")
-            require(index.getString("format") == "lightboat-backup" && index.getInt("version") in 1..2) { "不支持此备份格式或版本" }
-            val options = if (index.getInt("version") == 1) BackupOptions.ALL else BackupOptions.parse(index.getJSONArray("components"))
+            require(index.getString("format") == "lightboat-backup" && index.getInt("version") in 1..3) { "不支持此备份格式或版本" }
+            val options = if (index.getInt("version") == 1) BackupOptions() else BackupOptions.parse(index.getJSONArray("components"))
+            require(index.getInt("version") == 3 || (!options.websiteData && !options.cookies)) { "网站数据需要新版备份格式" }
             val expected = index.getJSONArray("files")
             require(expected.length() == actual.size) { "备份文件清单不完整" }
             val seen = mutableSetOf<String>()
@@ -153,15 +160,28 @@ internal object BackupArchive {
             val stores = actual.keys.filter { storePath.matches(it) }
             require(options.scriptData || stores.isEmpty()) { "备份脚本数据与组件清单不一致" }
             stores.forEach { validateStore(File(destination, it)) }
+            val hasWebsite = options.websiteData || options.cookies
+            require(actual.keys.any { it.startsWith("website-data/") } == hasWebsite) { "网站数据与组件清单不一致" }
+            if (hasWebsite) WebsiteDataFormat.validate(File(destination, "website-data"), options)
             val id = index.getString("id")
             val createdAt = index.getLong("createdAt")
             val device = index.getString("device")
             val version = index.getString("appVersion")
             require(id.length in 1..100 && createdAt > 0 && device.length <= 160 && version.length <= 80) { "备份信息无效" }
             File(destination, "userscript-values").mkdirs()
+            val websiteIndex = if (hasWebsite) WebsiteDataFormat.index(File(destination, "website-data")) else null
             return OpenedBackup(destination, config, prefs, BackupInfo(id, createdAt, device, version,
-                config.profiles.size, config.scriptLibrary.size, stores.size, actual.values.sumOf { it.size }, options))
+                config.profiles.size, config.scriptLibrary.size, stores.size, actual.values.sumOf { it.size }, options,
+                websiteIndex?.getJSONArray("origins")?.length() ?: 0, websiteIndex?.getJSONArray("cookies")?.length() ?: 0))
         } catch (error: Exception) { destination.deleteRecursively(); throw error }
+    }
+
+    private fun limit(path: String): Long = when {
+        path == "manifest.json" -> MAX_MANIFEST_BYTES
+        path == "website-data/index.json" -> WebsiteDataFormat.MAX_INDEX_BYTES
+        WebsiteDataFormat.path.matches(path) -> WebsiteDataFormat.MAX_ORIGIN_BYTES
+        storePath.matches(path) -> MAX_STORE_BYTES
+        else -> MAX_SMALL_BYTES
     }
 
     fun readText(file: File, limit: Long): String {

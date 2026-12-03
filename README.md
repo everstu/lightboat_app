@@ -27,16 +27,17 @@ git push origin v1.1.0
 
 ### 应用内更新
 
-配置管理页底部点击 **检查更新**，使用 `https://api.github.com/repos/everstu/lightboat_app/releases/latest` 获取最新正式 Release（不含草稿和预发布），显示版本与更新说明；不会在启动或浏览时自动请求。版本标签使用 `v1.2.3` 等数字格式，按数字分段比较，只有高于当前 `versionName` 才提供下载。可更新的正式版本必须具有更高的 `versionName` 和 `versionCode`；开发期间保持现有版本，按明确合并主干与发布的约定分别调整，避免同名版本重复提示或无法覆盖安装。
+配置管理页底部点击 **检查更新**，使用 `https://api.github.com/repos/everstu/lightboat_app/releases/latest` 获取最新正式 Release（不含草稿和预发布），显示版本与更新说明；说明在后台解析为原生 Markdown 富文本，支持标题、粗体、斜体、有序/无序列表、引用、代码和网页链接，保留滚动与文字选择。网页链接仅在点击时交给外部浏览器，不加载远程图片或启用 HTML 扩展。不会在启动或浏览时自动请求。版本标签使用 `v1.2.3` 等数字格式，按数字分段比较，只有高于当前 `versionName` 才提供下载。可更新的正式版本必须具有更高的 `versionName` 和 `versionCode`；开发期间保持现有版本，按明确合并主干与发布的约定分别调整，避免同名版本重复提示或无法覆盖安装。
 
 优先选择发布流程生成的 `lightboat-<标签>-debug.apk`；没有该命名时，仅在附件中恰有一个 APK 时使用。下载由独立网络会话后台流式写入私有缓存（最多 128 MiB），不携带网页 Cookie；检查长度及 GitHub 提供的 SHA-256（如有），再校验 APK 包名、与本机一致的签名、严格递增的内部版本号、发布版本名称及最低系统版本。校验通过后点击 **安装更新**，由系统确认覆盖安装；首次需允许轻舟“安装未知应用”，授权后返回再点安装。关闭窗口会取消下载并清理未使用的安装包，已交给系统安装器的文件保留，24 小时后在下次下载时清理；不会修改配置、脚本数据或网页缓存。
 
-检查与下载失败可手动重试，GitHub 无正式版、限流、附件缺失和校验失败会明确提示。此入口不需要 GitHub 登录或令牌；私有仓库及网络无法访问 GitHub 的环境暂不支持。更新测试为 `GitHubUpdateClientTest` 和设备测试 `AppUpdateUiTest`，覆盖版本比较、API 错误、附件选择、损坏/不完整下载、关闭取消、拒绝同版本/不同包安装，以及校验通过后的授权与安装 URI 交接；设备夹具拦截安装 Intent，不执行真实覆盖安装。
+检查与下载失败可手动重试，GitHub 无正式版、限流、附件缺失和校验失败会明确提示。此入口不需要 GitHub 登录或令牌；私有仓库及网络无法访问 GitHub 的环境暂不支持。更新测试为 `GitHubUpdateClientTest` 和设备测试 `AppUpdateUiTest`，覆盖版本比较、API 错误、附件选择、损坏/不完整下载、关闭取消、拒绝同版本/不同包安装、Markdown 样式与长说明滚动、网页链接点击与非网页协议拒绝、空说明回退，以及校验通过后的授权与安装 URI 交接；设备夹具拦截安装 Intent，不执行真实覆盖安装。
 
 ## 使用与配置
 
 - 无配置时，可直接 **新建配置** 或 **导入备份**。编辑器分为基本信息、访问方式和备注，网页可扫码填写；可从 **脚本库** 选择多个脚本、排列顺序并逐个启停，也可粘贴或扫码添加地址。未选择或全部停用时只打开网页；底部 **保存**只保存，**保存并打开**才立即打开。
-- **脚本库** 在配置管理页集中维护，每个地址只保存一次，可被多个配置引用。编辑共享地址后，所有引用它的配置在刷新或重新打开时使用新地址；当前页面继续运行原脚本。选择窗口只增删引用，保持脚本库原有顺序；在配置编辑页的已选脚本卡片中启停、上移或下移，停用保留引用但不下载。每个脚本名称旁显示 **“N 个配置引用”** 徽标：只统计已保存配置，同一配置只计一次，停用引用也计入；未保存草稿和当前分类/收藏筛选不影响数量。有引用时为浅绿底绿色图标，0 引用为浅灰底灰色图标，仍可编辑、选择和删除。删除共享脚本会提示同一口径的引用数量，保存后从所有配置中移除；仅取消当前配置的勾选不会删除共享定义。配置编辑器中的脚本库修改均为草稿，随配置最终保存，取消编辑会丢弃；管理页的脚本库直接保存。最多 100 个共享脚本、每配置 16 个引用。
+- **脚本库** 在配置管理页集中维护，每个地址只保存一次，可被多个配置引用。编辑共享地址后，所有引用它的配置在刷新或重新打开时使用新地址；当前页面继续运行原脚本。选择窗口只增删引用，保持脚本库原有顺序；在配置编辑页的已选脚本卡片中启停、上移或下移，停用保留引用但不下载。每个脚本名称旁显示 **“N 个配置引用”** 徽标：只统计已保存配置，同一配置只计一次，停用引用也计入；未保存草稿和当前分类/收藏筛选不影响数量。点击徽标可查看引用配置的名称、网址、分类及该引用的启停状态；0 引用显示空状态，查看不会修改脚本选择。在脚本库管理中，可从引用弹窗的 **批量关联** 或脚本右侧菜单的 **批量关联配置** 进入配置多选列表；支持名称/网址搜索、分类筛选和全选当前结果，切换筛选会保留其他勾选。保存会同时提交脚本库修改及关联关系并返回配置管理；取消或返回不保存。已有引用保留启停、旧存储标记与顺序，新关联默认启用并追加到末尾；取消勾选只解除该脚本的关联。达到每配置 16 个脚本上限时禁止新增并显示原因，全选跳过这些配置。配置编辑与快捷选择窗口只处理当前配置。有引用时为浅绿底绿色图标，0 引用为浅灰底灰色图标，仍可编辑、选择和删除。删除共享脚本会提示同一口径的引用数量，保存后从所有配置中移除；仅取消当前配置的勾选不会删除共享定义。配置编辑器中的脚本库修改均为草稿，随配置最终保存，取消编辑会丢弃；管理页的脚本库直接保存。最多 100 个共享脚本、每配置 16 个引用。
+- 配置管理卡片的脚本摘要可点击 **关联脚本**，直接勾选脚本库中的脚本并保存；已有引用保留启停状态与顺序，新关联默认启用。取消或返回不保存，保存只更新配置，下次打开配置时生效。
 - 新建或编辑脚本时名称可留空，保存后使用地址中的文件名（忽略查询参数）；没有文件名时使用“脚本”。**批量添加** 支持每行 `脚本名|脚本地址`，也可只填地址；空行忽略、重复地址跳过，格式错误会指出行号且不添加该批次。保存只检查格式，不联网检查可用性；实际打开配置时才下载并准备脚本。
 - 配置列表右下角竖排显示 **脚本 / 配置** 圆形快捷入口，点按放大并显示文字，再次点按打开；点击其它位置或闲置 3 秒后收起。紧凑卡片的首行展示名称、收藏星标、置顶图标和更多操作；平台和蓝色分类标签右侧展示脚本徽标，数字为“启用数 / 总数”，并标明“已启用 / 未启用 / 无脚本”；默认配置在右上角显示“默认”角标，当前打开的配置保留高亮边框。网页地址独立成行并带图标，窄屏或大字体时徽标整块换行。底部保留带图标的 **打开、编辑**，更多菜单提供 **设为默认**（默认配置不显示此项）、**查看备注** 和 **删除**。
 - 默认配置即每次启动应用时自动打开的配置。更多菜单 → **设为默认** 立即保存并移动“默认”角标，不打开网页、不改变排序；打开、切换、保存并打开、刷新、编辑、收藏、置顶、排序和分类操作都不改变默认项。系统回收或重建页面时恢复当时正在使用的配置，只有重新启动应用才打开默认配置。切换弹窗同样在默认配置右上角显示与管理卡片一致的“默认”角标（半透明绿色底、不占布局、紧凑行中也保留，长名称不会延伸到角标下方），当前配置以勾选图标表示。
@@ -51,8 +52,8 @@ git push origin v1.1.0
 - **编辑** 修改名称、地址、平台和备注；**保存**只写入配置并返回列表，**保存并打开**才切换网页，二者都不改变默认配置。
 - 编辑页最后的 **配置备注（可选）** 仅作为纯文本随当前配置保存，最多 2000 个 UTF-16 计数单位，支持中文、英文、emoji、换行、回车、制表符和缩进；纯空白保存为空，输入框下方显示当前长度，达到上限时明确提示。备注不会解析 HTML/Markdown，也不自动识别链接。管理列表每条配置的 ⋮ → **查看备注** 可阅读完整内容，长按可选择复制，或点击 **复制全部** 复制原文（保留换行和空格，复制后弹窗保留）；没有备注时显示“暂无备注”，只提供关闭。备注不显示在配置卡片、切换列表或网页中，查看和复制不会修改配置、更改默认配置或刷新网页。
 - 删除默认配置时，剩余的第一组成为默认配置；删除全部配置后提示添加。
-- **导入备份** 支持 **在线链接 / 本地文件** 两种来源，自动识别 ZIP 备份与旧版 UTF-8 JSON（含 BOM）；本地整块文件选择区域可点击。**导出备份**先选择内容，再使用系统文件选择器保存 ZIP。配置和脚本库必选，GM 脚本数据和分类/收藏筛选偏好可选；ZIP 导入完成校验后可再次选择恢复范围，未包含或未勾选的可选内容保留本机；确认后直接恢复，不自动保留本机备份。ZIP 最多 512 MiB，旧 JSON 最多 1 MiB，JSON 保留原有仅替换配置并打开默认配置的语义。默认配置属于必选的“配置”内容，本地 ZIP、WebDAV 和旧版 JSON 的导出与恢复都完整保留；导入及 WebDAV 恢复预览会显示备份中的默认配置名称，ZIP/WebDAV 恢复后回到配置列表，下次启动打开该默认配置。读取失败或取消预览不改变现有配置，HTTPS 请求取消及连接释放在后台执行。
-- 配置管理标题栏的云朵图标打开 **WebDAV 备份**，与本地导出共用格式和备份选项。只需填写已有父目录，上传时自动创建 `lightboat/` 子目录并保存 `lightboat-backup.zip`。远端已有备份需确认，条件版本写入阻止覆盖并发变更。恢复不生成本机撤回备份，旧版自动保留的备份会在启动时清理。备份未加密，不包含网页登录或脚本源码，WebDAV 密码只保存在当前设备；详见 [备份说明](docs/webdav-backup.md)。顶部返回按钮始终可见，网页已关闭时可重新打开当前配置；没有当前配置时打开默认配置。
+- **导入备份** 支持 **在线链接 / 本地文件** 两种来源，自动识别 ZIP 备份与旧版 UTF-8 JSON（含 BOM）；本地整块文件选择区域可点击。**导出备份**先选择内容，再使用系统文件选择器保存 ZIP。配置和脚本库必选，GM 脚本数据、网站数据（localStorage / IndexedDB）、网站 Cookie 和分类/收藏筛选偏好可选；ZIP 导入完成校验后可再次选择恢复范围，未包含或未勾选的可选内容保留本机；确认后直接恢复，不自动保留本机备份。ZIP 最多 512 MiB，旧 JSON 最多 1 MiB，JSON 保留原有仅替换配置并打开默认配置的语义。默认配置属于必选的“配置”内容，本地 ZIP、WebDAV 和旧版 JSON 的导出与恢复都完整保留；导入及 WebDAV 恢复预览会显示备份中的默认配置名称，ZIP/WebDAV 恢复后回到配置列表，下次启动打开该默认配置。读取失败或取消预览不改变现有配置，HTTPS 请求取消及连接释放在后台执行。
+- 配置管理标题栏的云朵图标打开 **WebDAV 备份**，与本地导出共用格式和备份选项。只需填写已有父目录，上传时自动创建 `lightboat/` 子目录并保存 `lightboat-backup.zip`。远端已有备份需确认，条件版本写入阻止覆盖并发变更。恢复不生成本机撤回备份，旧版自动保留的备份会在启动时清理。备份未加密，勾选 Cookie 时可能包含登录凭据；脚本源码不进入备份，WebDAV 密码只保存在当前设备；详见 [备份说明](docs/webdav-backup.md)。顶部返回按钮始终可见，网页已关闭时可重新打开当前配置；没有当前配置时打开默认配置。
 - 悬浮菜单中的 **刷新** 重新创建 WebView，重新获取脚本并打开该配置的入口网页；网页资源恢复 `v1.0.0` 的浏览器默认缓存规则。
 - 每组配置支持 **Apple / Android / Windows 平台预设**及可编辑 UA。平台会随配置保存，并应用到 WebView 和用户脚本 GM 请求；支持的 WebView 同时设置 UA Client Hints。Apple/Windows 还覆盖页面可见的 `navigator.platform`、`vendor` 和触点数量。Windows UA 使用当前 Chromium 版本，Apple 使用 iPhone Safari 18.5，Android 使用设备默认移动 UA。支持的系统 WebView 会清空旧式 `X-Requested-With` 应用包名允许列表；旧 JSON 会从已有 UA 推断平台。
 
@@ -193,17 +194,22 @@ node tests/native-guard.test.cjs
 node --test tests/fetch-script.test.cjs
 node --test tests/clipboard-support.test.cjs
 node --test tests/userscript-runtime.test.cjs
+node --test tests/website-data.test.cjs
 ```
 
 Android 编译、Lint、Kotlin 测试由 GitHub Actions 执行。真机验收重点：
 
 真实 WebView 回归用例为 `app/src/androidTest/java/com/lightboat/app/VisibleNavigationTest.kt`，使用本机 HTTP 服务复现慢响应、403 验证页及断网，检查提前注入、Cookie 和验证后跳转。构建 `assembleDebug assembleDebugAndroidTest` 并安装两个 APK 到测试模拟器后，可运行 `adb -s <测试设备ID> shell am instrument -w -e class com.lightboat.app.VisibleNavigationTest com.lightboat.app.test/androidx.test.runner.AndroidJUnitRunner`；这些设备测试不在普通 Actions 中自动运行。
 
+网站数据备份用例为 `WebsiteBackupTest`，用真实 WebView 在两个来源写入自定义规则、IndexedDB 索引/自增序号、Date/Map/Blob/TypedArray 和 HttpOnly 路径 Cookie，导出后改成另一台设备的状态，再恢复逐项核验。另覆盖取消网站数据选择、导入中途失败后的整体回滚，以及已有 Service Worker 不能接管离线数据页；运行 `adb -s <测试设备ID> shell am instrument -w -e class com.lightboat.app.WebsiteBackupTest com.lightboat.app.test/androidx.test.runner.AndroidJUnitRunner`。这些是本地可控夹具，不代表所有真实网站的登录和设备绑定状态都能迁移。
+
 重定向循环缓存恢复用例为 `app/src/androidTest/java/com/lightboat/app/WebViewCacheRecoveryTest.kt`。它用带 `Cache-Control: public, max-age=3600` 的本机 301 跳转确认缓存循环，验证失败 WebView 销毁后恢复入口仍可用、清理是应用范围（第二个 origin 的资源也被清除）、Cookie/localStorage/IndexedDB/GM 数据和配置保留，并覆盖持续服务端循环不自动重试、切换配置与脚本失败后重试或跳过不丢失/不重复清理，以及断网、证书、iframe、脚本和配置恢复页不显示该入口。运行 `adb -s <测试设备ID> shell am instrument -w -e class com.lightboat.app.WebViewCacheRecoveryTest com.lightboat.app.test/androidx.test.runner.AndroidJUnitRunner`。不同 Chromium 版本对错误跳转的缓存处理可能不同；如果本机夹具无法稳定复现，设备测试会直接失败而不是伪造错误回调。
 
 配置备注 UI 用例为 `app/src/androidTest/java/com/lightboat/app/ProfileNoteUiTest.kt`，覆盖新建/编辑备注、2000 字符上限、保存与清空、Activity recreate 草稿、平台切换与脚本选择保留、查看弹窗与 **复制全部**、空备注、长备注滚动，以及横屏/小屏/大字体下按钮可达和长按选择；断言会检查按钮完整高度、文字布局不被裁剪和正文最小可用高度。运行 `adb -s <测试设备ID> shell am instrument -w -e class com.lightboat.app.ProfileNoteUiTest com.lightboat.app.test/androidx.test.runner.AndroidJUnitRunner`。
 
 脚本引用徽标由 `ScriptLibraryUiTest` 覆盖计数口径、颜色、图标、无障碍描述、48dp 更多按钮目标，以及 360dp/240dp 与 2 倍字体下整枚徽标换行且文字单行不裁切。分类删除流程由 `CategoryManagementUiTest` 覆盖未保存改名、二次确认的取消与确认、配置转未分类、筛选回落、空分类与最后一个分类，以及保存失败保留窗口、键盘打开时操作可达、Activity recreate 不自动确认和 480×320dp 横屏下先滚动正文再删除；跨重启的筛选偏好由 `ProfileFilterPersistenceTest` 覆盖。分别运行 `adb -s <测试设备ID> shell am instrument -w -e class com.lightboat.app.ScriptLibraryUiTest com.lightboat.app.test/androidx.test.runner.AndroidJUnitRunner`、`... -e class com.lightboat.app.CategoryManagementUiTest ...` 和 `... -e class com.lightboat.app.ProfileFilterPersistenceTest ...`。
+
+脚本快捷入口用例为 `ScriptShortcutsUiTest`，覆盖卡片快速关联及取消、空配置增删关联、停用状态与顺序保留、其他配置和当前网页不变、引用弹窗不误选脚本、零引用空态，以及 50 个引用的滚动与关闭按钮；批量关联覆盖两个入口、搜索与分类筛选、全选当前结果、取消/返回、上限跳过、当前网页保持和键盘下的保存按钮。纯数据规则由 `ScriptAssociationTest` 验证保留引用、新增末尾、解除关联及容量错误时整批拒绝。可运行 `adb -s <测试设备ID> shell am instrument -w -e class com.lightboat.app.ScriptShortcutsUiTest com.lightboat.app.test/androidx.test.runner.AndroidJUnitRunner`，同样支持下述尺寸与字体参数。
 
 需要验证外部强制配置时，adb `am instrument` 应通过 `-e` 传入期望值，例如 `adb -s <测试设备ID> shell am instrument -w -e class com.lightboat.app.ProfileNoteUiTest -e expectFontScale 2.0 -e expectScreenHeightDp 320 -e expectScreenWidthDp 480 com.lightboat.app.test/androidx.test.runner.AndroidJUnitRunner`。这些参数只用于断言；设备字体和显示尺寸仍需提前设置，例如 `adb shell wm size 640x960`、`adb shell wm density 320`、`adb shell settings put system font_scale 2.0`。若改用 Gradle `connectedDebugAndroidTest`，对应参数形式为 `-Pandroid.testInstrumentationRunnerArguments.expectFontScale=2.0` 等。
 

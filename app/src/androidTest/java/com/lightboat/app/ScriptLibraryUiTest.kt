@@ -492,17 +492,17 @@ class ScriptLibraryUiTest {
                 val wide = row(360, selecting)
                 assertFalse("wide selecting=$selecting", wide.libraryScriptTitle.badgeWrapped)
                 assertEquals(1, wide.libraryScriptUsageText.lineCount)
-                assertTrue(wide.chooseLibraryScript.right <= wide.libraryScriptUsage.left)
-                assertTrue(wide.libraryScriptUsage.right <= wide.libraryMore.left)
+                assertTrue(wide.chooseLibraryScript.right <= wide.libraryScriptUsageTarget.left)
+                assertTrue(wide.libraryScriptUsageTarget.right <= wide.libraryMore.left)
                 assertTrue(wide.libraryScriptUsageText.height <= wide.libraryScriptUsage.height)
             }
             // Selection mode must account for the checkbox before deciding to wrap.
             val narrow = row(240, true)
             assertTrue("A narrow selecting row must wrap the whole badge", narrow.libraryScriptTitle.badgeWrapped)
             assertEquals(1, narrow.libraryScriptUsageText.lineCount)
-            assertEquals(0, narrow.libraryScriptUsage.left)
-            assertTrue(narrow.libraryScriptUsage.top >= narrow.chooseLibraryScript.bottom)
-            assertTrue(narrow.libraryScriptUsage.right <= narrow.root.width)
+            assertEquals(0, narrow.libraryScriptUsageTarget.left)
+            assertTrue(narrow.libraryScriptUsageTarget.top >= narrow.chooseLibraryScript.bottom)
+            assertTrue(narrow.libraryScriptUsageTarget.right <= narrow.root.width)
             assertEquals(1, narrow.chooseLibraryScript.lineCount)
             assertEquals((48 * activity.resources.displayMetrics.density).toInt(), narrow.libraryMore.width)
             // 2.0x font grows the badge height instead of clipping its single line.
@@ -519,7 +519,7 @@ class ScriptLibraryUiTest {
         ConfigStore(context, AppConfig.DEFAULT_USER_AGENT).save(AppConfig.EMPTY.copy(scriptLibrary = listOf(script)))
         scenario.close(); scenario = launchConfiguredActivity()
         fun assertCount(count: Int) {
-            waitFor { node("libraryScriptUsageText")?.text?.toString() == context.getString(R.string.script_usage_short, count) }
+            waitFor { node("libraryScriptUsageTarget")?.contentDescription?.toString() == context.getString(R.string.script_view_references_description, script.name, count) }
         }
         fun newProfile() = scenario.onActivity { activity ->
             activity.findViewById<View>(R.id.emptyAddButton).performClick()

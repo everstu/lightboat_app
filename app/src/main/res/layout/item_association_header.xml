@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingBottom="8dp">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/script_association_help"
+        android:textSize="13sp" android:textColor="@color/muted" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/script_association_save_help"
+        android:layout_marginTop="4dp" android:textSize="12sp" android:textColor="@color/muted" />
+    <Button android:id="@+id/associationCategory" style="@style/CategoryFilter" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="8dp" />
+    <androidx.appcompat.widget.AppCompatCheckBox android:id="@+id/selectVisibleAssociations" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:minHeight="48dp" android:buttonTint="@color/accent" android:text="@string/script_association_all_visible" android:textSize="13sp" android:textColor="@color/ink" />
+    <TextView android:id="@+id/associationResults" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textSize="12sp" android:textColor="@color/muted" android:layout_marginBottom="8dp" />
+    <TextView android:id="@+id/emptyAssociations" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:padding="@dimen/ui_field_inset" android:background="@drawable/bg_config_soft" android:textColor="@color/muted" android:textSize="@dimen/ui_body_text" />
+</LinearLayout>

@@ -79,6 +79,23 @@ data class AppConfig(
     fun scriptReferenceCount(scriptId: String): Int =
         profiles.count { profile -> profile.scripts.any { reference -> reference.scriptId == scriptId } }
 
+    /** Set one script's profile associations atomically, keeping retained references intact. */
+    fun associateScript(scriptId: String, profileIds: Set<String>): AppConfig {
+        require(scriptLibrary.any { it.id == scriptId }) { "脚本不存在" }
+        require(profiles.map { it.id }.containsAll(profileIds)) { "配置不存在" }
+        return copy(profiles = profiles.map { profile ->
+            val linked = profile.scripts.any { it.scriptId == scriptId }
+            when {
+                profile.id in profileIds && !linked -> {
+                    require(profile.scripts.size < MAX_PROFILE_SCRIPTS) { "“${profile.name}”已达到 $MAX_PROFILE_SCRIPTS 个脚本上限" }
+                    profile.copy(scripts = profile.scripts + ProfileScript(scriptId))
+                }
+                profile.id !in profileIds && linked -> profile.copy(scripts = profile.scripts.filterNot { it.scriptId == scriptId })
+                else -> profile
+            }
+        })
+    }
+
     fun remove(id: String): AppConfig {
         val next = profiles.filterNot { it.id == id }
         return copy(defaultProfileId = if (defaultProfileId == id) next.firstOrNull()?.id else defaultProfileId, profiles = next)

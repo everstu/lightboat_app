@@ -8,6 +8,12 @@
     <CheckBox android:id="@+id/backupScriptData" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:minHeight="44dp" android:checked="true" android:buttonTint="@color/accent" android:text="@string/backup_script_data"
         android:textColor="@color/ink" android:textSize="@dimen/ui_label_text" />
+    <CheckBox android:id="@+id/backupWebsiteData" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:minHeight="48dp" android:checked="true" android:buttonTint="@color/accent" android:text="@string/backup_website_data"
+        android:textColor="@color/ink" android:textSize="@dimen/ui_label_text" />
+    <CheckBox android:id="@+id/backupCookies" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:minHeight="48dp" android:checked="true" android:buttonTint="@color/accent" android:text="@string/backup_cookies"
+        android:textColor="@color/ink" android:textSize="@dimen/ui_label_text" />
     <CheckBox android:id="@+id/backupPreferences" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:minHeight="44dp" android:checked="true" android:buttonTint="@color/accent" android:text="@string/backup_preferences"
         android:textColor="@color/ink" android:textSize="@dimen/ui_label_text" />

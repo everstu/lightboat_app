@@ -108,7 +108,7 @@ class BackupArchiveTest {
     }
 
     @Test fun optionalComponentsAreExplicitEvenWhenAnIncludedStoreIsEmpty() {
-        for (options in listOf(BackupOptions.CONFIG_ONLY, BackupOptions(true, false), BackupOptions(false, true), BackupOptions.ALL)) {
+        for (options in listOf(BackupOptions.CONFIG_ONLY, BackupOptions(true, false), BackupOptions(false, true), BackupOptions())) {
             val source = payload()
             source.resolve("userscript-values/$hashName").delete()
             val zip = temporary.newFile()
@@ -137,7 +137,7 @@ class BackupArchiveTest {
             }
         }
         val legacy = variant(JSONObject(manifest.toString()).put("version", 1).apply { remove("components") })
-        assertEquals(BackupOptions.ALL, BackupArchive.open(legacy, File(temporary.newFolder(), "opened")) {}.info.options)
+        assertEquals(BackupOptions(), BackupArchive.open(legacy, File(temporary.newFolder(), "opened")) {}.info.options)
         for (components in listOf("[]", "[\"configuration\",\"configuration\"]", "[\"configuration\",\"unknown\"]", "[\"configuration\"]")) {
             val bad = variant(JSONObject(manifest.toString()).put("components", org.json.JSONArray(components)))
             assertThrows(Exception::class.java) { BackupArchive.open(bad, File(temporary.newFolder(), "opened")) {} }

@@ -18,6 +18,7 @@ import com.lightboat.app.databinding.DialogAppUpdateBinding
 import com.lightboat.app.update.AppRelease
 import com.lightboat.app.update.GitHubUpdateClient
 import com.lightboat.app.update.ReleaseVersion
+import com.lightboat.app.update.ReleaseNotesMarkdown
 import com.lightboat.app.update.UpdateApkVerifier
 import com.lightboat.app.update.UpdateException
 import com.lightboat.app.update.UpdateFailure
@@ -31,6 +32,7 @@ internal class AppUpdateDialog(
 ) : AppCompatDialog(activity, R.style.Theme_Lightboat_ActionDialog), ResponsiveDialog {
     private val binding = DialogAppUpdateBinding.inflate(activity.layoutInflater)
     private val tasks = DialogWorker()
+    private val markdown by lazy { ReleaseNotesMarkdown(context) }
     private val main = Handler(Looper.getMainLooper())
     private val workspace = File(activity.cacheDir, "updates/${UUID.randomUUID()}")
     private val apkFile = File(workspace, "update.apk")
@@ -55,13 +57,16 @@ internal class AppUpdateDialog(
 
     private fun check() {
         busy(context.getString(R.string.update_checking))
-        tasks.execute({ client.latest() }) { result ->
+        tasks.execute({
+            val latest = client.latest()
+            latest to markdown.render(latest.notes.ifBlank { context.getString(R.string.update_no_notes) })
+        }) { result ->
             binding.updateProgress.visibility = View.GONE
-            result.onSuccess { latest ->
+            result.onSuccess { (latest, notes) ->
                 val installed = activity.packageManager.getPackageInfo(activity.packageName, 0)
                 val current = ReleaseVersion.parse(installed.versionName.orEmpty())
                 release = latest
-                binding.updateNotes.text = latest.notes.ifBlank { context.getString(R.string.update_no_notes) }
+                markdown.bind(binding.updateNotes, notes)
                 binding.updateDetails.visibility = View.VISIBLE
                 when {
                     current == null -> { release = null; failed(UpdateException(UpdateFailure.INVALID_RELEASE)) }

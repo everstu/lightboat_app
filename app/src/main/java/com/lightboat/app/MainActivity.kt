@@ -275,12 +275,15 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         })
-        if (com.lightboat.app.backup.BackupRepository.isRestoring) {
+        if (com.lightboat.app.backup.BackupRepository.isRestoring || java.io.File(filesDir, "webdav-restore-transaction").exists()) {
             backupRecoveryBlocked = true
             binding.settingsButton.isEnabled = false
             showLoading(R.string.webdav_restoring)
             worker.execute {
-                val result = runCatching { com.lightboat.app.backup.BackupRepository.awaitRestore() }
+                val result = runCatching {
+                    com.lightboat.app.backup.BackupRepository.awaitRestore()
+                    com.lightboat.app.backup.BackupRepository.recoverPending(applicationContext)?.let { discardBackupFiles(listOf(it)) }
+                }
                 runOnUiThread {
                     if (!isDestroyed && !isFinishing) {
                         if (result.isSuccess) {
@@ -296,7 +299,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun finishStartup(savedInstanceState: Bundle?) {
         try {
-            com.lightboat.app.backup.BackupRepository.recoverPending(this)?.let { retired -> worker.execute { discardBackupFiles(listOf(retired)) } }
             val abandonedBackups = com.lightboat.app.backup.BackupRepository.abandonedFiles(this)
             worker.execute { discardBackupFiles(abandonedBackups) }
         } catch (error: Exception) {
@@ -316,7 +318,8 @@ class MainActivity : AppCompatActivity() {
             savedInstanceState.getBoolean("profileFavoriteFilter") else profileUiPreferences.getBoolean("favoritesOnly", false)
         rememberProfileFilter(ProfileFilter(categoryId, favoritesOnly))
         if (savedInstanceState?.getBoolean("pendingBackupExport") == true) exportOptions = com.lightboat.app.backup.BackupOptions(
-            savedInstanceState.getBoolean("exportScriptData", true), savedInstanceState.getBoolean("exportPreferences", true))
+            savedInstanceState.getBoolean("exportScriptData", true), savedInstanceState.getBoolean("exportPreferences", true),
+            savedInstanceState.getBoolean("exportWebsiteData", true), savedInstanceState.getBoolean("exportCookies", true))
         scanTarget = savedInstanceState?.getString("scanTarget")?.let { value ->
             ScanTarget.entries.firstOrNull { it.name == value }
         }
@@ -670,7 +673,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupProfileList() {
         profileAdapter = ProfileAdapter(::openProfile, ::showEditor, ::confirmDeleteProfile, ::toggleProfileFavorite,
-            ::moveProfileToTop, ::showProfileNote, ::setDefaultProfile)
+            ::moveProfileToTop, ::showProfileNote, ::setDefaultProfile, ::showProfileScripts)
         binding.profilesList.layoutManager = LinearLayoutManager(this)
         binding.profilesList.setHasFixedSize(true)
         binding.profilesList.adapter = profileAdapter
@@ -967,9 +970,34 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
+    private fun showProfileScripts(profile: Profile) {
+        commitProfileOrder()
+        val current = config.profiles.firstOrNull { it.id == profile.id } ?: return
+        showNativeDialog(ScriptLibraryDialog(this, config, current.scripts, quickProfileName = current.name) { library, references ->
+            val latest = config.profiles.firstOrNull { it.id == profile.id } ?: return@ScriptLibraryDialog false
+            val next = try { config.replaceScriptLibrary(library).upsert(latest.copy(scripts = references)) }
+            catch (error: IllegalArgumentException) {
+                toast(getString(R.string.operation_error, error.message.orEmpty()))
+                return@ScriptLibraryDialog false
+            }
+            if (persist(next)) {
+                renderProfiles()
+                toast(getString(R.string.profile_scripts_saved))
+                true
+            } else false
+        })
+    }
+
     private fun showScriptLibrary() {
         commitProfileOrder()
-        showNativeDialog(ScriptLibraryDialog(this, config, null) { library, _ ->
+        showNativeDialog(ScriptLibraryDialog(this, config, null, saveBatch = { library, scriptId, profileIds ->
+            val next = try { config.replaceScriptLibrary(library).associateScript(scriptId, profileIds) }
+            catch (error: IllegalArgumentException) {
+                toast(getString(R.string.operation_error, error.message.orEmpty()))
+                return@ScriptLibraryDialog false
+            }
+            if (persist(next)) { renderProfiles(); toast(getString(R.string.profile_scripts_saved)); true } else false
+        }) { library, _ ->
             if (persist(config.replaceScriptLibrary(library))) { renderProfiles(); true } else false
         })
     }
@@ -1161,6 +1189,7 @@ class MainActivity : AppCompatActivity() {
         view.webViewClient = object : WebViewClient() {
             // Observe requests without replacing Chromium's response or transport.
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                com.lightboat.app.backup.WebsiteOrigins.record(applicationContext, request.url.toString())
                 if (DebugLog.shouldTraceUrl(request.url.toString())) {
                     DebugLog.event("web-request", "${request.method} ${DebugLog.safeUrl(request.url.toString())} native=true")
                 }
@@ -1180,6 +1209,7 @@ class MainActivity : AppCompatActivity() {
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                 if (!isCurrentNavigation()) return
                 DebugLog.event("page", "started ${DebugLog.safeUrl(url)}")
+                url?.let { com.lightboat.app.backup.WebsiteOrigins.record(applicationContext, it, true) }
                 if (url != null) mainFrameUrl = url
                 // Document-start bridge messages can arrive before this callback.
                 // Each document disposes only its own session on pagehide; a late
@@ -1247,6 +1277,8 @@ class MainActivity : AppCompatActivity() {
         }
         // Register separate scripts so a syntax error in supplied JS cannot disable the guard.
         // Wildcard deliberately covers redirects, subsequent navigation and child frames.
+        com.lightboat.app.backup.WebsiteOrigins.record(applicationContext, profile.url, true)
+        scriptHandlers += com.lightboat.app.backup.WebsiteOrigins.install(applicationContext, view, ::isCurrentNavigation)
         WebViewCompat.addWebMessageListener(view, "LightboatClipboard", setOf("*")) { sender, message, origin, _, reply ->
             if (!isCurrentNavigation() || sender !== webView || message.type != WebMessageCompat.TYPE_STRING) return@addWebMessageListener
             val payload = runCatching { JSONObject(message.data.orEmpty()) }.getOrNull() ?: return@addWebMessageListener
@@ -1575,6 +1607,7 @@ class MainActivity : AppCompatActivity() {
         scriptHandlers.clear()
         retiringView?.let { view ->
             runCatching { WebViewCompat.removeWebMessageListener(view, "LightboatClipboard") }
+            runCatching { com.lightboat.app.backup.WebsiteOrigins.uninstall(view) }
             runCatching { binding.webContainer.removeView(view) }
             runCatching { view.stopLoading() }
             runCatching { view.webChromeClient = null }
@@ -1601,7 +1634,10 @@ class MainActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean("pendingBackupExport", exportOptions != null)
-        exportOptions?.let { outState.putBoolean("exportScriptData", it.scriptData); outState.putBoolean("exportPreferences", it.preferences) }
+        exportOptions?.let {
+            outState.putBoolean("exportScriptData", it.scriptData); outState.putBoolean("exportPreferences", it.preferences)
+            outState.putBoolean("exportWebsiteData", it.websiteData); outState.putBoolean("exportCookies", it.cookies)
+        }
         outState.putString("currentProfileId", currentId)
         outState.putBoolean("manager", screen == Screen.PROFILES)
         outState.putBoolean("editor", screen == Screen.EDITOR)
