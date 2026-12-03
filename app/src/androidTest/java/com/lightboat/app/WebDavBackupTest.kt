@@ -599,7 +599,9 @@ class WebDavBackupTest {
     }
     private fun waitText(text: String) = waitFor { status().contains(text) }
     private fun waitFor(check: () -> Boolean) {
-        val deadline = SystemClock.elapsedRealtime() + 20_000
+        // Portable website snapshots open each origin and stream its databases;
+        // a fixture accumulated across many tests can legitimately exceed 20 s.
+        val deadline = SystemClock.elapsedRealtime() + 90_000
         while (SystemClock.elapsedRealtime() < deadline) { if (check()) return; SystemClock.sleep(50) }
         fail("WebDAV state was not ready: ${runCatching { status() }.getOrDefault("no active dialog")}")
     }

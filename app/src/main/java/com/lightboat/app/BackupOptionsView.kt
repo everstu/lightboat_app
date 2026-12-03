@@ -11,11 +11,14 @@ class BackupOptionsView @JvmOverloads constructor(context: Context, attrs: Attri
     private val binding = ViewBackupOptionsBinding.inflate(LayoutInflater.from(context), this, true)
     private var available = BackupOptions.ALL
     internal var options: BackupOptions
-        get() = BackupOptions(binding.backupScriptData.isChecked, binding.backupPreferences.isChecked).restrictTo(available)
+        get() = BackupOptions(binding.backupScriptData.isChecked, binding.backupPreferences.isChecked,
+            binding.backupWebsiteData.isChecked, binding.backupCookies.isChecked).restrictTo(available)
         set(value) {
             val selection = value.restrictTo(available)
             binding.backupScriptData.isChecked = selection.scriptData
             binding.backupPreferences.isChecked = selection.preferences
+            binding.backupWebsiteData.isChecked = selection.websiteData
+            binding.backupCookies.isChecked = selection.cookies
         }
     init { orientation = VERTICAL }
     internal fun configure(selection: BackupOptions, included: BackupOptions = BackupOptions.ALL, restore: Boolean = false) {
@@ -27,5 +30,7 @@ class BackupOptionsView @JvmOverloads constructor(context: Context, attrs: Attri
     internal fun setControlsEnabled(enabled: Boolean) {
         binding.backupScriptData.isEnabled = enabled && available.scriptData
         binding.backupPreferences.isEnabled = enabled && available.preferences
+        binding.backupWebsiteData.isEnabled = enabled && available.websiteData
+        binding.backupCookies.isEnabled = enabled && available.cookies
     }
 }

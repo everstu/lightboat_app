@@ -52,8 +52,8 @@ git push origin v1.1.0
 - **编辑** 修改名称、地址、平台和备注；**保存**只写入配置并返回列表，**保存并打开**才切换网页，二者都不改变默认配置。
 - 编辑页最后的 **配置备注（可选）** 仅作为纯文本随当前配置保存，最多 2000 个 UTF-16 计数单位，支持中文、英文、emoji、换行、回车、制表符和缩进；纯空白保存为空，输入框下方显示当前长度，达到上限时明确提示。备注不会解析 HTML/Markdown，也不自动识别链接。管理列表每条配置的 ⋮ → **查看备注** 可阅读完整内容，长按可选择复制，或点击 **复制全部** 复制原文（保留换行和空格，复制后弹窗保留）；没有备注时显示“暂无备注”，只提供关闭。备注不显示在配置卡片、切换列表或网页中，查看和复制不会修改配置、更改默认配置或刷新网页。
 - 删除默认配置时，剩余的第一组成为默认配置；删除全部配置后提示添加。
-- **导入备份** 支持 **在线链接 / 本地文件** 两种来源，自动识别 ZIP 备份与旧版 UTF-8 JSON（含 BOM）；本地整块文件选择区域可点击。**导出备份**先选择内容，再使用系统文件选择器保存 ZIP。配置和脚本库必选，GM 脚本数据和分类/收藏筛选偏好可选；ZIP 导入完成校验后可再次选择恢复范围，未包含或未勾选的可选内容保留本机；确认后直接恢复，不自动保留本机备份。ZIP 最多 512 MiB，旧 JSON 最多 1 MiB，JSON 保留原有仅替换配置并打开默认配置的语义。默认配置属于必选的“配置”内容，本地 ZIP、WebDAV 和旧版 JSON 的导出与恢复都完整保留；导入及 WebDAV 恢复预览会显示备份中的默认配置名称，ZIP/WebDAV 恢复后回到配置列表，下次启动打开该默认配置。读取失败或取消预览不改变现有配置，HTTPS 请求取消及连接释放在后台执行。
-- 配置管理标题栏的云朵图标打开 **WebDAV 备份**，与本地导出共用格式和备份选项。只需填写已有父目录，上传时自动创建 `lightboat/` 子目录并保存 `lightboat-backup.zip`。远端已有备份需确认，条件版本写入阻止覆盖并发变更。恢复不生成本机撤回备份，旧版自动保留的备份会在启动时清理。备份未加密，不包含网页登录或脚本源码，WebDAV 密码只保存在当前设备；详见 [备份说明](docs/webdav-backup.md)。顶部返回按钮始终可见，网页已关闭时可重新打开当前配置；没有当前配置时打开默认配置。
+- **导入备份** 支持 **在线链接 / 本地文件** 两种来源，自动识别 ZIP 备份与旧版 UTF-8 JSON（含 BOM）；本地整块文件选择区域可点击。**导出备份**先选择内容，再使用系统文件选择器保存 ZIP。配置和脚本库必选，GM 脚本数据、网站数据（localStorage / IndexedDB）、网站 Cookie 和分类/收藏筛选偏好可选；ZIP 导入完成校验后可再次选择恢复范围，未包含或未勾选的可选内容保留本机；确认后直接恢复，不自动保留本机备份。ZIP 最多 512 MiB，旧 JSON 最多 1 MiB，JSON 保留原有仅替换配置并打开默认配置的语义。默认配置属于必选的“配置”内容，本地 ZIP、WebDAV 和旧版 JSON 的导出与恢复都完整保留；导入及 WebDAV 恢复预览会显示备份中的默认配置名称，ZIP/WebDAV 恢复后回到配置列表，下次启动打开该默认配置。读取失败或取消预览不改变现有配置，HTTPS 请求取消及连接释放在后台执行。
+- 配置管理标题栏的云朵图标打开 **WebDAV 备份**，与本地导出共用格式和备份选项。只需填写已有父目录，上传时自动创建 `lightboat/` 子目录并保存 `lightboat-backup.zip`。远端已有备份需确认，条件版本写入阻止覆盖并发变更。恢复不生成本机撤回备份，旧版自动保留的备份会在启动时清理。备份未加密，勾选 Cookie 时可能包含登录凭据；脚本源码不进入备份，WebDAV 密码只保存在当前设备；详见 [备份说明](docs/webdav-backup.md)。顶部返回按钮始终可见，网页已关闭时可重新打开当前配置；没有当前配置时打开默认配置。
 - 悬浮菜单中的 **刷新** 重新创建 WebView，重新获取脚本并打开该配置的入口网页；网页资源恢复 `v1.0.0` 的浏览器默认缓存规则。
 - 每组配置支持 **Apple / Android / Windows 平台预设**及可编辑 UA。平台会随配置保存，并应用到 WebView 和用户脚本 GM 请求；支持的 WebView 同时设置 UA Client Hints。Apple/Windows 还覆盖页面可见的 `navigator.platform`、`vendor` 和触点数量。Windows UA 使用当前 Chromium 版本，Apple 使用 iPhone Safari 18.5，Android 使用设备默认移动 UA。支持的系统 WebView 会清空旧式 `X-Requested-With` 应用包名允许列表；旧 JSON 会从已有 UA 推断平台。
 
@@ -194,11 +194,14 @@ node tests/native-guard.test.cjs
 node --test tests/fetch-script.test.cjs
 node --test tests/clipboard-support.test.cjs
 node --test tests/userscript-runtime.test.cjs
+node --test tests/website-data.test.cjs
 ```
 
 Android 编译、Lint、Kotlin 测试由 GitHub Actions 执行。真机验收重点：
 
 真实 WebView 回归用例为 `app/src/androidTest/java/com/lightboat/app/VisibleNavigationTest.kt`，使用本机 HTTP 服务复现慢响应、403 验证页及断网，检查提前注入、Cookie 和验证后跳转。构建 `assembleDebug assembleDebugAndroidTest` 并安装两个 APK 到测试模拟器后，可运行 `adb -s <测试设备ID> shell am instrument -w -e class com.lightboat.app.VisibleNavigationTest com.lightboat.app.test/androidx.test.runner.AndroidJUnitRunner`；这些设备测试不在普通 Actions 中自动运行。
+
+网站数据备份用例为 `WebsiteBackupTest`，用真实 WebView 在两个来源写入自定义规则、IndexedDB 索引/自增序号、Date/Map/Blob/TypedArray 和 HttpOnly 路径 Cookie，导出后改成另一台设备的状态，再恢复逐项核验。另覆盖取消网站数据选择、导入中途失败后的整体回滚，以及已有 Service Worker 不能接管离线数据页；运行 `adb -s <测试设备ID> shell am instrument -w -e class com.lightboat.app.WebsiteBackupTest com.lightboat.app.test/androidx.test.runner.AndroidJUnitRunner`。这些是本地可控夹具，不代表所有真实网站的登录和设备绑定状态都能迁移。
 
 重定向循环缓存恢复用例为 `app/src/androidTest/java/com/lightboat/app/WebViewCacheRecoveryTest.kt`。它用带 `Cache-Control: public, max-age=3600` 的本机 301 跳转确认缓存循环，验证失败 WebView 销毁后恢复入口仍可用、清理是应用范围（第二个 origin 的资源也被清除）、Cookie/localStorage/IndexedDB/GM 数据和配置保留，并覆盖持续服务端循环不自动重试、切换配置与脚本失败后重试或跳过不丢失/不重复清理，以及断网、证书、iframe、脚本和配置恢复页不显示该入口。运行 `adb -s <测试设备ID> shell am instrument -w -e class com.lightboat.app.WebViewCacheRecoveryTest com.lightboat.app.test/androidx.test.runner.AndroidJUnitRunner`。不同 Chromium 版本对错误跳转的缓存处理可能不同；如果本机夹具无法稳定复现，设备测试会直接失败而不是伪造错误回调。
 

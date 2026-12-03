@@ -18,12 +18,17 @@ import java.util.UUID
 internal class BackupRepository(context: Context, private val defaultUserAgent: String) {
     private val app = context.applicationContext
     private val root = app.filesDir
-    fun create(destination: File, workspace: File, options: BackupOptions = BackupOptions.ALL): BackupInfo = ScriptStorage.exclusive {
-        val payload = File(workspace, "snapshot-${UUID.randomUUID()}")
+    fun create(destination: File, workspace: File, options: BackupOptions = BackupOptions.ALL): BackupInfo {
+        synchronized(restoreMonitor) { activeRestores++ }
         try {
-            snapshot(payload, options)
-            BackupArchive.write(payload, destination, "${Build.MANUFACTURER} ${Build.MODEL}", version(), options, ::validateStore)
-        } finally { payload.deleteRecursively() }
+            return ScriptStorage.exclusive {
+                val payload = File(workspace, "snapshot-${UUID.randomUUID()}")
+                try {
+                    snapshot(payload, options)
+                    BackupArchive.write(payload, destination, "${Build.MANUFACTURER} ${Build.MODEL}", version(), options, ::validateStore)
+                } finally { payload.deleteRecursively() }
+            }
+        } finally { synchronized(restoreMonitor) { activeRestores--; restoreMonitor.notifyAll() } }
     }
 
     fun open(archive: File, destination: File) = BackupArchive.open(archive, destination, ::validateStore)
@@ -44,7 +49,7 @@ internal class BackupRepository(context: Context, private val defaultUserAgent: 
     private fun restoreExclusive(candidate: OpenedBackup, options: BackupOptions): AppConfig {
         // Validate the selected data again before the transactional file replacement.
         if (options.scriptData) candidate.directory.resolve("userscript-values").listFiles().orEmpty().forEach(::validateStore)
-        val transaction = BackupTransaction(root) { writePreferences(app, it) }
+        val transaction = BackupTransaction(root, WebsiteDataManager(app)) { writePreferences(app, it) }
         transaction.recover()?.deleteRecursively()
         val currentStore = ConfigStore(app, defaultUserAgent)
         val currentConfig = ConfigCodec.encode(currentStore.loadForRestore())
@@ -59,8 +64,10 @@ internal class BackupRepository(context: Context, private val defaultUserAgent: 
 
     private fun snapshot(payload: File, options: BackupOptions = BackupOptions.ALL) {
         check(payload.mkdirs()) { "无法创建备份临时目录" }
-        File(payload, "config.json").writeText(ConfigCodec.encode(ConfigStore(app, defaultUserAgent).load()), Charsets.UTF_8)
+        val config = ConfigStore(app, defaultUserAgent).load()
+        File(payload, "config.json").writeText(ConfigCodec.encode(config), Charsets.UTF_8)
         if (options.preferences) File(payload, "preferences.json").writeText(readPreferences(app).json().toString(), Charsets.UTF_8)
+        if (options.websiteData || options.cookies) WebsiteDataManager(app).snapshot(File(payload, "website-data"), options, config.profiles.map { it.url })
         if (!options.scriptData) return
         val destination = File(payload, "userscript-values").apply { mkdirs() }
         val source = File(root, "userscript-values")
@@ -116,7 +123,7 @@ internal class BackupRepository(context: Context, private val defaultUserAgent: 
             check(context.getSharedPreferences("profile_ui", Context.MODE_PRIVATE).edit()
                 .putString("categoryId", value.categoryId).putBoolean("favoritesOnly", value.favoritesOnly).commit()) { "无法保存恢复后的界面偏好" }
         }
-        fun recoverPending(context: Context): File? = BackupTransaction(context.filesDir) { writePreferences(context, it) }.recover()
+        fun recoverPending(context: Context): File? = BackupTransaction(context.filesDir, WebsiteDataManager(context)) { writePreferences(context, it) }.recover()
 
         /** Capture old temporary directories and the retired automatic undo backup. */
         fun abandonedFiles(context: Context): List<File> {

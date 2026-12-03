@@ -18,7 +18,10 @@
     <string name="backup_required">配置和脚本库 · 必选</string>
     <string name="backup_script_data">脚本数据 · 设置与规则缓存</string>
     <string name="backup_preferences">界面偏好 · 分类与收藏筛选</string>
-    <string name="backup_options_note">配置包含默认配置、分类、收藏、排序与访问方式；备份不包含网站登录和脚本源码。</string>
+    <string name="backup_website_data">网站数据 · 自定义规则与网页存储</string>
+    <string name="backup_cookies">网站 Cookie · 尽量保留登录状态</string>
+    <string name="backup_website_summary">网站存储：%1$d 个来源；Cookie：%2$d 条</string>
+    <string name="backup_options_note">网站数据包含 localStorage 与 IndexedDB，适用于各类脚本。Cookie 可能包含登录凭据；备份未加密，请妥善保管。换设备后部分网站仍可能要求重新登录或验证，不包含脚本源码。</string>
     <string name="backup_restore_options_note">勾选要恢复的内容；未勾选或备份中未包含的可选内容将保留本机数据。</string>
     <string name="backup_export_title">导出备份</string>
     <string name="backup_export_description">选择备份内容，保存为 ZIP 文件，可通过本地文件或 WebDAV 恢复。</string>
@@ -43,7 +46,7 @@
     <string name="webdav_actions_title">备份与恢复</string>
     <string name="webdav_upload">上传本机备份</string>
     <string name="webdav_download">从远端恢复</string>
-    <string name="webdav_scope_note">包含配置、脚本库、GM 存储和分类/收藏筛选；不含网站登录、网页数据与脚本源码。备份未加密，服务器账号不进入备份。生成备份或应用恢复时会关闭当前网页。</string>
+    <string name="webdav_scope_note">按所选内容备份配置、脚本库、脚本数据、网站数据、Cookie 与界面偏好。备份未加密，Cookie 可能包含登录凭据；服务器账号和脚本源码不进入备份。生成备份或应用恢复时会关闭当前网页。</string>
     <string name="webdav_ready">手动上传或恢复，不会自动覆盖另一台设备的数据。</string>
     <string name="webdav_saved">WebDAV 设置已保存。</string>
     <string name="webdav_invalid_settings">请检查 WebDAV 地址与账号格式。</string>

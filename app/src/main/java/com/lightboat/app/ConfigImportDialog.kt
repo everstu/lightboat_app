@@ -127,6 +127,7 @@ internal class ConfigImportDialog(
                         java.text.DateFormat.getDateTimeInstance().format(java.util.Date(info.createdAt)), info.device,
                         info.profiles, info.scripts, info.stores, android.text.format.Formatter.formatShortFileSize(context, info.bytes),
                         config.defaultProfile?.name ?: context.getString(R.string.import_no_startup)) +
+                        (if (info.options.websiteData || info.options.cookies) "\n" + context.getString(R.string.backup_website_summary, info.websites, info.cookies) else "") +
                         "\n\n" + context.getString(R.string.backup_import_replace_note)
                 } else if (config.profiles.isEmpty()) {
                     context.getString(R.string.import_empty_confirm, currentCount())

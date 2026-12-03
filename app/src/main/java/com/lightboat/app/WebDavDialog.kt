@@ -205,7 +205,8 @@ internal class WebDavDialog(activity: AppCompatActivity, defaultUserAgent: Strin
     private fun describe(info: BackupInfo, config: AppConfig) = context.getString(R.string.webdav_backup_summary,
         formatTime(info.createdAt), info.device, info.profiles, info.scripts, info.stores,
         android.text.format.Formatter.formatShortFileSize(context, info.bytes),
-        config.defaultProfile?.name ?: context.getString(R.string.import_no_startup))
+        config.defaultProfile?.name ?: context.getString(R.string.import_no_startup)) +
+        if (info.options.websiteData || info.options.cookies) "\n" + context.getString(R.string.backup_website_summary, info.websites, info.cookies) else ""
 
     private fun showHistory() {
         binding.webdavHistory.text = context.getString(R.string.webdav_history,
