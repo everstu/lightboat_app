@@ -34,6 +34,15 @@ android {
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("debug") }
     }
+    // Release automation opts in; ordinary local builds retain app-debug.apk.
+    splits {
+        abi {
+            isEnable = providers.gradleProperty("releaseAbiSplits").orNull == "true"
+            reset()
+            include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+            isUniversalApk = true
+        }
+    }
     lint { abortOnError = true }
 }
 
