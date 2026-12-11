@@ -11,8 +11,8 @@ android {
         applicationId = "com.lightboat.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 37
-        versionName = "1.0.5"
+        versionCode = 38
+        versionName = "1.0.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -33,6 +33,15 @@ android {
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("debug") }
+    }
+    // Release automation opts in; ordinary local builds retain app-debug.apk.
+    splits {
+        abi {
+            isEnable = providers.gradleProperty("releaseAbiSplits").orNull == "true"
+            reset()
+            include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+            isUniversalApk = true
+        }
     }
     lint { abortOnError = true }
 }

@@ -16,14 +16,29 @@
 
 ### 标签自动发布
 
-推送 `v*` 标签会触发独立的 **Publish GitHub Release** 工作流，测试、Lint、固定签名和版本校验通过后，将 debug APK 上传到该标签的 GitHub Release。标签必须等于 APK 的 `v` + `versionName`；版本不一致会停止发布，避免下载到名称与实际版本不同的安装包。日常需求在本地 `dev` 分支开发，不推送远端，不自行合并，开发期间不增加内部 `versionCode`；只有明确合并到主干时才增加内部版本号，明确发布新标签时才修改 `versionName`。无需额外上传密钥或配置 Secrets，使用仓库中的固定 debug 签名。例如，先将 `versionName` 改为 `1.1.0`，再执行：
+推送 `v*` 标签会触发独立的 **Publish GitHub Release** 工作流，测试、Lint、所有 APK 的固定签名和版本校验通过后，将通用及四种架构的 debug APK 上传到该标签的 GitHub Release。标签必须等于 APK 的 `v` + `versionName`；版本不一致会停止发布，避免下载到名称与实际版本不同的安装包。日常需求在本地 `dev` 分支开发，不推送远端，不自行合并，开发期间不增加内部 `versionCode`；只有明确合并到主干时才增加内部版本号，明确发布新标签时才修改 `versionName`。无需额外上传密钥或配置 Secrets，使用仓库中的固定 debug 签名。例如，先将 `versionName` 改为 `1.1.0`，再执行：
 
 ```sh
 git tag v1.1.0
 git push origin v1.1.0
 ```
 
-附件名为 `lightboat-v1.1.0-debug.apk`。发布前须准备对应的中文更新说明 `docs/releases/v1.1.0.md`，工作流会将该文件作为 Release 正文，应用内更新也会显示这些内容。标签发布与普通手动构建相互独立。仓库 Actions 的默认 `GITHUB_TOKEN` 需允许工作流声明的 `contents: write` 权限。
+从包含此次工作流变更的下一版本起，Release 提供以下安装包（以 `v1.1.0` 为例）。最低系统版本统一为 Android 8.0（API 26）。
+
+| 文件名 | 适用设备 |
+| --- | --- |
+| `lightboat-v1.1.0-debug.apk` | 通用包，推荐选择；兼容下列四种架构，保留应用内更新使用的文件名 |
+| `lightboat-v1.1.0-arm64-v8a-debug.apk` | ARM 64 位手机、平板及相应模拟器 |
+| `lightboat-v1.1.0-armeabi-v7a-debug.apk` | ARM 32 位设备，以及支持 32 位应用的 ARM 设备 |
+| `lightboat-v1.1.0-x86_64-debug.apk` | Intel / AMD 64 位 Android 设备及模拟器 |
+| `lightboat-v1.1.0-x86-debug.apk` | Intel 32 位 Android 设备及模拟器 |
+| `SHA256SUMS.txt` | 上述五个 APK 的 SHA-256 校验值 |
+
+所有包保持相同 `applicationId`、`versionName`、`versionCode` 和签名，可在设备支持的包之间覆盖安装。架构名表示 Android ABI，x86 包同样运行于 Android 系统。旧 ARMv5、MIPS 不在构建范围。当前应用及打包依赖没有原生 `.so` 库，通用包已覆盖上述架构，专用包的体积预计接近；以后引入原生库时，专用包仅携带对应 ABI 的库。网页引擎仍使用设备的系统 WebView。
+
+发布前须准备对应的中文更新说明 `docs/releases/v1.1.0.md`。工作流在该说明之后自动附上安装包选择表，作为 Release 正文，应用内更新也会显示这些内容。缺失任一架构包、版本不一致或任一签名校验失败都会终止发布。标签发布与普通手动构建相互独立。仓库 Actions 的默认 `GITHUB_TOKEN` 需允许工作流声明的 `contents: write` 权限。
+
+Release 使用 `./gradlew --no-daemon -PreleaseAbiSplits=true testDebugUnitTest lintDebug assembleDebug` 启用多架构输出；本地 Windows 将 `./gradlew` 换为 `.\gradlew.bat`。输出位于 `app/build/outputs/apk/debug/`，通过 `output-metadata.json` 识别各包。随后运行 `python scripts/verify_debug_signature.py`、`python scripts/verify_release_version.py --tag v1.1.0` 和 `python scripts/prepare_release_assets.py --tag v1.1.0` 完成校验及附件整理。日常未传入该参数时仍生成单个 `app-debug.apk`。
 
 ### 应用内更新
 
